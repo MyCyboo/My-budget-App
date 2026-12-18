@@ -684,8 +684,9 @@ let initializeApp,getAuth,onAuthStateChanged,signInWithPopup,signInWithRedirect,
 const FBV="https://www.gstatic.com/firebasejs/10.12.2/";
 const CONFIGURED=!firebaseConfig.apiKey.startsWith("ใส่");
 (function(){
-const APP_VERSION='2.1.1',APP_DATE='6 ธ.ค. 2569';
+const APP_VERSION='2.2.0',APP_DATE='18 ธ.ค. 2569';
 const CHANGELOG=[
+  ['2.2.0','เปลี่ยนหมวดของรายการผ่อนและรายการประจำได้จากหน้าแก้ไข'],
   ['2.1.1','สีสดใสขึ้น'],
   ['2.1.0','เปลี่ยนโทนสีตาม MindfulMe: พื้นครีม พาสเทลมิ้นต์ เหลือง พีช ลาเวนเดอร์ ปุ่มหลักสีเขียวเทียลเข้ม'],
   ['2.0.1','จำนวนงวดเริ่มต้นเป็น 1'],
@@ -1198,6 +1199,7 @@ function itemForm(it){
   const inst=isInst(it),p=it.principal||'',n=it.count||(it.end?idx(it.end)-idx(it.start)+1:''),r=it.rate||0,i=esc(it.id);
   return `<form class="subform" data-itemform="${i}" autocomplete="off">
     <div class="field full"><label for="ein_${i}">ชื่อรายการ</label><input id="ein_${i}" name="name" required maxlength="50" value="${esc(it.name)}"></div>
+    <div class="field full"><label for="eca_${i}">หมวด</label><select id="eca_${i}" name="cat">${state.settings.cats.map(c=>`<option value="${esc(c.id)}" ${c.items.includes(it)?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
     <div class="field"><label for="ety_${i}">แบบ</label><select id="ety_${i}" name="type"><option value="installment" ${inst?'selected':''}>ผ่อนชำระ</option><option value="recurring" ${!inst?'selected':''}>ประจำทุกเดือน</option></select></div>
     <div class="field"><label for="eam_${i}">บาทต่อเดือน</label><input id="eam_${i}" name="amount" type="number" min="0" step="0.01" value="${+it.amount||0}"></div>
     ${inst?`<div class="field"><label for="epr_${i}">ยอดซื้อ (ไม่ใส่ก็ได้)</label><input id="epr_${i}" name="principal" type="number" min="0" step="0.01" value="${p}"></div>
@@ -1533,6 +1535,11 @@ groupsEl.addEventListener('submit',ev=>{
   if(f.dataset.itemform){
     let it=null,c=null;state.settings.cats.forEach(x=>x.items.forEach(y=>{if(y.id===f.dataset.itemform){it=y;c=x;}}));if(!it)return;
     it.name=String(fd.get('name')).trim()||it.name;it.type=fd.get('type');
+    const nc=catById(fd.get('cat'));let moved=null;
+    if(nc&&nc!==c){c.items=c.items.filter(y=>y!==it);nc.items.push(it);moved=nc;
+      const bd=it.recvDate&&it.recvDate>(it.buyDate||'')?it.recvDate:it.buyDate;
+      if(bd&&!it.startFixed&&(fd.get('start')||it.start)===it.start){it.start=payInfo(nc,bd).month;f.querySelector('[name=start]').value=it.start;}
+      c=nc;state.collapsed.delete(nc.id);}
     const newStart=fd.get('start')||it.start,ob=it.recvDate&&it.recvDate>(it.buyDate||'')?it.recvDate:it.buyDate,nb=fd.has('buyDate')?(fd.get('buyDate')||''):ob;
     if(nb&&nb!==ob&&newStart===it.start){it.start=payInfo(c,nb).month;delete it.startFixed;}
     else{if(newStart!==it.start)it.startFixed=true;it.start=newStart;}
@@ -1544,7 +1551,7 @@ groupsEl.addEventListener('submit',ev=>{
       it.count=n;it.principal=p||null;it.rate=r;it.end=addM(it.start,n-1);
     }else if(it.type==='installment'){it.end=it.end||addM(it.start,9);it.count=idx(it.end)-idx(it.start)+1;}
     else{let e=fd.get('end')||'';if(e&&e<it.start)e=it.start;it.end=e;}
-    it.amount=amount;state.editItem=null;saveSettings();toast('บันทึกการแก้ไขแล้ว');
+    it.amount=amount;state.editItem=null;saveSettings();toast(moved?`ย้าย ${it.name} ไปหมวด ${moved.name} แล้ว`:'บันทึกการแก้ไขแล้ว');
   }else if(f.dataset.logform){
     const l=state.logs.find(x=>x.id===f.dataset.logform);if(!l)return;
     const upd={...l,amt:r2(fd.get('amt')),date:fd.get('date')||l.date,time:fd.get('time')||'',note:String(fd.get('note')).trim(),cat:fd.get('cat')};
